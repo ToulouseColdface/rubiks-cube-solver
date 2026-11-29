@@ -3,6 +3,12 @@
 // One program answers 10 scrambled cubes, as short as it can in the half-turn metric.
 // Deterministic: fixed move order, fixed node budgets, no clock, no randomness, no network.
 //
+// v2: much larger fixed node budgets (phase 1 up to 50M nodes per cube, 50k phase-1
+// solutions per depth, phase 2 up to 30M nodes) so the search uses most of the 60 s
+// wall instead of ~4 s. Practice score 670078 (v1: 628966), avg 19.3 moves (v1: 20.3).
+// Still two-phase: its ceiling is ~18-19 moves average; the top entries (~16.5) need
+// a true optimal solver, which is a bigger project than this round.
+//
 // Cube model: corners URF UFL ULB UBR DFR DLF DBL DRB (0..7), edges
 // UR UF UL UB DR DF DL DB FR FL BL BR (0..11). A facelet string is Kociemba order
 // U R F D L B, 9 facelets a face, read row by row from outside the cube.
@@ -345,11 +351,11 @@ function buildPruningTables() {
 
 // ---- search ----
 // Node budgets are counts, never the clock, so two runs write identical bytes.
-const P1_DEPTH_CAP = 3000000;
-const P1_TOTAL_CAP = 10000000;
-const P2_TOTAL_CAP = 8000000;
-const P2_PER_STATE_CAP = 300000;
-const P1_SOLUTIONS_PER_DEPTH = 500;
+const P1_DEPTH_CAP = 50000000;
+const P1_TOTAL_CAP = 50000000;
+const P2_TOTAL_CAP = 30000000;
+const P2_PER_STATE_CAP = 500000;
+const P1_SOLUTIONS_PER_DEPTH = 50000;
 
 function h1(twist, flip, slice) {
   const a = P1_FS[flip * 495 + slice];
@@ -467,11 +473,11 @@ function solveCube(st) {
     p1Used += res.nodes;
     if (process.env.MAKEFUN_DEBUG) console.error('  depth d1=' + d1 + ' found=' + res.found + ' stopped=' + res.stopped + ' p1nodes=' + res.nodes + ' best=' + (best === null ? '-' : best.length));
   }
-  for (let extra = 0; extra <= 8 && p1Used < P1_TOTAL_CAP; extra++) {
+  for (let extra = 0; extra <= 10 && p1Used < P1_TOTAL_CAP; extra++) {
     const d1 = startH + extra;
     if (best !== null && d1 + 6 >= best.length) break;
     tryDepth(d1);
-    if (best !== null && best.length <= 17) break;
+    if (best !== null && best.length <= 16) break;
   }
   if (best === null) {
     // Insurance: any solution at all, using whatever budget is left.
